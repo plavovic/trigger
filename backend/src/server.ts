@@ -1,8 +1,9 @@
 import app from './app';
-import { config } from './config';
-import { prisma } from './db';
-const server = app.listen(config.PORT, () => console.log(`API listening on port ${config.PORT}`));
+import service from './service.mts';
+import { db } from './db';
+const port = service.port();
+const server = app.listen(port, () => console.log(`API listening on port ${port}`));
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => {
-  server.close(() => { void prisma.$disconnect().then(() => process.exit(0)); });
+  server.close(() => { void db.close().then(() => process.exit(0)); });
   setTimeout(() => process.exit(1), 10000).unref();
 });

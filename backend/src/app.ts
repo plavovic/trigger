@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import { config, cookieName, cookieOptions, origins } from './config';
-import { prisma } from './db';
+import { db } from './db';
 import { ApiError, errorHandler } from './errors';
 import { requireAuth, requireAdmin, createSession, revokeSession } from './auth';
 import { register, login } from './services/authentication';
@@ -30,7 +30,7 @@ app.use((req, _res, next) => {
 // Memory limits are supplemental per-instance protection. Configure a distributed
 // firewall/rate limit at the hosting edge for production and serverless scaling.
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, skip: req => req.method === 'GET', standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many authentication requests' } }));
-app.get('/api/health', async (_req, res) => { await prisma.$queryRaw`SELECT 1`; res.json({ status: 'ok' }); });
+app.get('/api/health', async (_req, res) => { await db.execute(db.raw.sql`SELECT 1`.affectedCount().build()); res.json({ status: 'ok' }); });
 app.post('/api/auth/register', async (req, res) => {
   const user = await register(req.body);
   await revokeSession(req);

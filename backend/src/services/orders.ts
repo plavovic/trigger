@@ -1,38 +1,40 @@
-import { Prisma } from '@prisma/client';
-import { prisma, transaction } from '../db';
+import { orm, transaction } from '../db';
 import { config } from '../config';
 import { ApiError } from '../errors';
+import { centsOf, lineTotal, moneyOf } from '../money';
 import { orderBody } from '../validation';
 export async function createOrder(userId: string, body: unknown) {
   const { idempotencyKey } = orderBody.parse(body);
   return transaction(async tx => {
-    const existing = await tx.order.findUnique({ where: { userId_idempotencyKey: { userId, idempotencyKey } }, include: { items: true } });
+    const existing = await tx.orm.public.Order.where({ userId, idempotencyKey }).include('items').first();
     if (existing) return existing;
-    const cart = await tx.cart.findUnique({ where: { userId }, include: { items: { include: { product: true } } } });
+    const cart = await tx.orm.public.Cart.where({ userId }).include('items', (items) => items.include('product')).first();
     if (!cart?.items.length) throw new ApiError(400, 'Cart is empty');
-    const subtotal = cart.items.reduce((sum, item) => {
+    let subtotal = 0n;
+    for (const item of cart.items) {
       if (!item.product.isActive || item.quantity > item.product.stock) throw new ApiError(409, 'A cart product is unavailable');
-      return sum.plus(item.product.price.mul(item.quantity));
-    }, new Prisma.Decimal(0));
-    const shippingAmount = new Prisma.Decimal(config.SHIPPING_AMOUNT);
-    const total = subtotal.plus(shippingAmount);
-    if (total.greaterThan('9999999999.99')) throw new ApiError(400, 'Order exceeds maximum total');
+      subtotal += lineTotal(item.product.price, item.quantity);
+    }
+    const shippingAmount = centsOf(config.SHIPPING_AMOUNT);
+    const total = subtotal + shippingAmount;
+    if (total > 999999999999n) throw new ApiError(400, 'Order exceeds maximum total');
     // Pre-payment draft only: no stock is reserved or decremented yet.
     // TODO payment integration: revalidate/reserve stock before starting a payment;
     // expire reservations on cancellation/timeout and finalize them after verified payment.
-    const order = await tx.order.create({ data: {
-      userId, idempotencyKey, subtotal, shippingAmount, total, currency: 'EUR',
-      status: 'AWAITING_PAYMENT', paymentStatus: 'PENDING',
-      items: { create: cart.items.map(item => ({ productId: item.productId, productName: item.product.name, unitPrice: item.product.price, quantity: item.quantity })) },
-    }, include: { items: true } });
-    await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-    await tx.cart.update({ where: { id: cart.id }, data: { updatedAt: new Date() } });
-    return order;
+    const order = await tx.orm.public.Order.create({
+      userId, idempotencyKey,
+      subtotal: moneyOf(subtotal), shippingAmount: moneyOf(shippingAmount), total: moneyOf(total),
+      currency: 'EUR', status: 'AWAITING_PAYMENT', paymentStatus: 'PENDING',
+      items: (o) => o.create(cart.items.map(item => ({ productId: item.productId, productName: item.product.name, unitPrice: item.product.price, quantity: item.quantity }))),
+    });
+    await tx.orm.public.CartItem.where({ cartId: cart.id }).deleteAll();
+    await tx.orm.public.Cart.where({ id: cart.id }).update({ updatedAt: new Date() });
+    return tx.orm.public.Order.where({ id: order.id }).include('items').first();
   });
 }
-export const listOrders = (userId: string) => prisma.order.findMany({ where: { userId }, include: { items: true }, orderBy: { createdAt: 'desc' }, take: 100 });
+export const listOrders = (userId: string) => orm.Order.where({ userId }).include('items').orderBy((o) => o.createdAt.desc()).limit(100).all();
 export async function readOrder(userId: string, id: string) {
-  const order = await prisma.order.findFirst({ where: { id, userId }, include: { items: true } });
+  const order = await orm.Order.where({ id, userId }).include('items').first();
   if (!order) throw new ApiError(404, 'Order not found');
   return order;
 }
