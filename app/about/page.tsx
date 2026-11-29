@@ -4,10 +4,6 @@ import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { useLanguage } from "@/components/LanguageProvider";
 
 const markers: GlobeMarker[] = [
-  { location: [37.7749, -122.4194], size: 0.05, name: "San Francisco" },
-  { location: [51.5072, -0.1276], size: 0.05, name: "UK" },
-  { location: [35.6762, 139.6503], size: 0.05, name: "Tokyo" },
-  { location: [-33.8688, 151.2093], size: 0.05, name: "Sydney" },
   { location: [52.52, 13.405], size: 0.05, name: "Germany" },
   { location: [43.8563, 18.4131], size: 0.05, name: "Bosnia and Herzegovina" },
 ];

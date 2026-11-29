@@ -4,6 +4,6 @@
     "strict": true, "esModuleInterop": true, "skipLibCheck": true,
     "outDir": "dist", "rootDir": "."
   },
-  "include": ["src/**/*.ts", "prisma/**/*.ts", "scripts/**/*.ts"],
+  "include": ["src/**/*.ts", "api/**/*.ts", "prisma/**/*.ts", "scripts/**/*.ts"],
   "exclude": ["dist", "node_modules"]
 }
