@@ -44,3 +44,5 @@ next-env.d.ts
 !/backend/.env.example
 **/node_modules/
 /backend/dist/
+.prisma-composer/
+.alchemy/
