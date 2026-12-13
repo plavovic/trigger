@@ -9,7 +9,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   });
   if (!response.ok) {
     if (response.status === 401 && typeof window !== 'undefined' && !['/auth/login', '/auth/register'].includes(path)) window.dispatchEvent(new Event('triger-auth-expired'));
-    const body = await response.json().catch(() => null);
+    const body = await response.json().catch(() => null) as { error?: string } | null;
     throw new ApiError(response.status, body?.error || 'The store is temporarily unavailable. Please try again.');
   }
   return response.status === 204 ? undefined as T : response.json();
