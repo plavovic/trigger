@@ -1,15 +1,24 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import service from './service.mts';
 
-const globalDb = globalThis as unknown as { prisma?: PrismaClient };
-export const prisma = globalDb.prisma ?? new PrismaClient();
-if (process.env.NODE_ENV !== 'production') globalDb.prisma = prisma;
+const { db: binding } = service.load();
+// Serializable transactions keep stock/cart/order mutations consistent.
+export const db = binding.clientWith({ transactionOptions: { isolationLevel: 'Serializable' } });
+export const orm = db.orm.public;
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type SqlQueryErrorLike = { kind?: unknown; sqlState?: unknown };
+const sqlStateOf = (error: unknown): string | undefined =>
+  typeof error === 'object' && error !== null && (error as SqlQueryErrorLike).kind === 'sql_query'
+    ? (error as SqlQueryErrorLike).sqlState as string | undefined
+    : undefined;
 
 // Retrying serialization failures keeps stock/cart/order mutations consistent.
-export async function transaction<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+export async function transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    try { return await prisma.$transaction(work, { isolationLevel: 'Serializable' }); }
+    try { return await db.transaction(work); }
     catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2034', 'P2002'].includes(error.code) && attempt < 3) continue;
+      const sqlState = sqlStateOf(error);
+      if ((sqlState === '40001' || sqlState === '23505') && attempt < 3) continue;
       throw error;
     }
   }

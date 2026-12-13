@@ -2,32 +2,28 @@
   "name": "triger-api",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "engines": {
     "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "start": "node dist/src/server.js",
-    "build": "prisma generate && tsc -p tsconfig.json",
+    "start": "node dist/api.mjs",
+    "build": "npm run build:service && npm run build:server",
+    "build:service": "esbuild src/service.mts --bundle --platform=node --format=esm --target=node22 --outfile=src/service.mjs --log-level=warning",
+    "build:server": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/api.mjs --log-level=warning",
     "typecheck": "tsc --noEmit",
-    "db:validate": "prisma validate",
-    "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
-    "db:seed": "prisma db seed",
+    "db:migrate": "prisma db migrate",
+    "db:deploy": "prisma db migrate",
+    "db:seed": "tsx prisma/seed.ts",
     "admin:promote": "tsx scripts/promote-admin.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:isolated": "node scripts/test-isolated.cjs"
   },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
-  },
   "dependencies": {
-    "@prisma/client": "6.12.0",
     "bcryptjs": "^3.0.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
-    "dotenv": "^16.6.1",
     "express": "^5.1.0",
     "express-rate-limit": "^8.1.0",
     "helmet": "^8.1.0",
@@ -39,7 +35,7 @@
     "@types/express": "^5.0.3",
     "@types/node": "^22",
     "@types/supertest": "^6.0.3",
-    "prisma": "6.12.0",
+    "esbuild": "^0.25.0",
     "supertest": "^7.1.4",
     "tsx": "^4.20.5",
     "typescript": "^5.9.2"
