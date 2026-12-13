@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && npm run build:api",
-    "build:worker": "opennextjs-cloudflare build",
+    "build:worker": "npm run build:api && next build && opennextjs-cloudflare build --skipNextBuild",
     "dev:worker": "opennextjs-cloudflare dev",
     "deploy": "opennextjs-cloudflare deploy",
     "deploy:worker": "npm run build:worker && npm run deploy",
